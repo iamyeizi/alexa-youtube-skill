@@ -98,3 +98,24 @@ test('inglés y español', async () => {
   assert.deepEqual(names('./model.en-US.json'),names('./model.json'))
   assert.equal(require('./model.en-US.json').interactionModel.languageModel.invocationName,'my youtube')
 })
+
+test('los logs identifican el pedido sin datos privados', async t => {
+  const lines = []
+  t.mock.method(console,'info',line => lines.push(line))
+  const deviceId = 'amzn1.ask.device.'+'A1'.repeat(20)
+  const {skill} = createApp({id,origin,run: async () => ({info:{title:'Título privado'}})})
+  const send = request => skill.invoke({version:'1.0',request:{requestId:'1',locale:'es-MX',...request},
+    context:{System:{application:{applicationId:id},device:{deviceId}},AudioPlayer:{playerActivity:'PLAYING',offsetInMilliseconds:5000}}})
+  const {response} = await send({type:'IntentRequest',intent:{name:'PlayIntent',slots:{query:{value:'búsqueda privada'}}}})
+  await send({type:'IntentRequest',intent:{name:'AMAZON.StopIntent'}})
+  await send({type:'AudioPlayer.PlaybackFailed',token:'viejo',error:{type:'MEDIA_ERROR_SERVICE_UNAVAILABLE',message:'falla\nen https://example.org/audio/x.mp3 '+deviceId}})
+  await send({type:'PlaybackController.PreviousCommandIssued'})
+  const all = lines.join('\n')
+  assert.match(all,/^pedido tipo="AMAZON.StopIntent" .*estado="PLAYING" posicion=5000/m)
+  assert.match(all,/^detener motivo="AMAZON.StopIntent"/m)
+  assert.match(all,/^respuesta tipo="AMAZON.StopIntent" .*directivas="AudioPlayer.Stop"/m)
+  assert.match(all,/error="MEDIA_ERROR_SERVICE_UNAVAILABLE" detalle="falla en … amzn1.ask.device.…"/)
+  assert.match(all,/tipo="PlaybackController.PreviousCommandIssued"/)
+  const {url,token} = response.directives[0].audioItem.stream
+  for (const secret of ['privad',deviceId,url,token,'example.org']) assert.ok(!all.includes(secret),secret)
+})

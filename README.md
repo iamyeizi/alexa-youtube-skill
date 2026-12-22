@@ -163,6 +163,7 @@ To use a name other than “my youtube”, change `invocationName` in the model 
 
 - **Alexa doesn't recognize “my youtube”:** check that the Echo uses the same Amazon account and a language you added to the skill, and that the skill is in *Development*.
 - **The skill doesn't respond:** check `docker compose logs player`. If requests don't arrive, check your tunnel. In Cloudflare, look at the security events: Bot Fight Mode can block Amazon.
+- **Alexa ignores “pause” or “stop”:** run `docker compose logs -f -t player` and repeat the command. If `pedido tipo="AMAZON.PauseIntent"` or `"AMAZON.StopIntent"` doesn't appear, Alexa didn't send it to the skill. The logs, in Spanish, also show errors, when the audio opens or closes, and why it stops. They don't record what you asked to hear.
 - **“You need to sign in to YouTube on the server”:** repeat step 5.
 - **“I couldn't play that on YouTube”:** YouTube may have changed its design. The selectors are in `index.js`.
 
