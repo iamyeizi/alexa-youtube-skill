@@ -161,3 +161,7 @@ docker compose exec player pkill -x node
 ```
 
 Si tu editor reemplaza el archivo en vez de modificarlo, usá `docker compose restart player`. No uses `docker kill`: Chromium necesita cerrarse normalmente para guardar la sesión.
+
+## Licencia
+
+[MIT](LICENSE)
