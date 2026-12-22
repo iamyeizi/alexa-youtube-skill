@@ -8,6 +8,8 @@ Escuchá YouTube en tu Echo con tu propia cuenta, desde un servidor tuyo.
 
 Es un proyecto personal y experimental, pensado para que cada persona instale su propia copia en modo desarrollo. No es oficial, no está afiliado a Amazon, Google ni YouTube y puede dejar de funcionar si alguno cambia algo. Revisá sus condiciones de uso antes de instalarlo.
 
+**Contenido:** [Cómo funciona](#cómo-funciona) · [Qué necesitás](#qué-necesitás) · [Instalación](#instalación) · [Uso](#uso) · [Mantenimiento](#mantenimiento) · [Limitaciones](#limitaciones) · [Problemas comunes](#problemas-comunes) · [Seguridad](#seguridad) · [Desarrollo](#desarrollo)
+
 ## Cómo funciona
 
 1. Alexa recibe el pedido y se lo manda a tu servidor por HTTPS.
@@ -105,6 +107,22 @@ La sesión queda en `private/profile` y se conserva al reiniciar, aunque Google 
 | «Alexa, activa la repetición», «desactiva la repetición» | Repite el video o deja de hacerlo |
 
 Para pedir todo en una frase decí «abre»: en el simulador de Amazon, «abrí mi youtube y poné…» no llega a la skill.
+
+## Mantenimiento
+
+Para actualizar:
+
+```bash
+git pull
+docker compose up -d --build
+docker compose restart player
+```
+
+Si cambió `model.json`, volvé a pegarlo en la consola de Alexa y compilalo.
+
+Para detener todo, ejecutá `docker compose down`. La sesión de YouTube no se borra.
+
+Para usar otro nombre en vez de «mi youtube», cambiá `invocationName` en `model.json`, en minúsculas, y volvé a compilar el modelo en Amazon. Actualizá también el nombre que espera `test.js`.
 
 ## Limitaciones
 
