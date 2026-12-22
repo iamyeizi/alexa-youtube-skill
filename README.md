@@ -4,10 +4,9 @@
 
 Listen to YouTube on your Echo with your own account, from your own server.
 
-> “Alexa, abre mi youtube y pon jazz tranquilo”
-> (“Alexa, open my youtube and play relaxing jazz”)
+> “Alexa, open my youtube and play relaxing jazz”
 
-**The skill currently understands and speaks Spanish only.** You can adapt it to another language by translating two files: see [Other languages](#other-languages).
+It understands and speaks **English** (en-US) and **Spanish** (es-MX). You can adapt it to [other languages](#other-languages).
 
 This is a personal, experimental project. Each person installs their own copy in development mode. It is unofficial, is not affiliated with Amazon, Google or YouTube, and may stop working if any of them changes something. Review their terms of use before installing it.
 
@@ -26,7 +25,7 @@ The server uses Amazon's SDK to verify the signature, timestamp and skill ID. Ea
 - **A stable public HTTPS address.** Amazon requires one on port 443 with a valid certificate. You can use **any tunnel** or reverse proxy that provides it. I used Cloudflare Tunnel, which is included in `compose.yaml` and needs **your own domain** in your Cloudflare account. Other services, such as Tailscale Funnel or ngrok, give you an address of their own, so you don't need a domain.
 - An always-on Linux server with Docker Compose and about 2 GB of free memory.
 - An [Alexa developer](https://developer.amazon.com/alexa/console/ask) account, using the same Amazon account as your Echo.
-- An Echo set to **Spanish (Mexico)**. To use another language, see [Other languages](#other-languages).
+- An Echo set to **English (US)** or **Spanish (Mexico)**. To use another language or region, see [Other languages](#other-languages).
 - Optional: a YouTube account. You need one to play your liked videos, and Premium removes the ads.
 
 ## Installation
@@ -68,9 +67,9 @@ Never expose ports 6081 or 9222: they give control of the browser.
 
 In the [Alexa console](https://developer.amazon.com/alexa/console/ask):
 
-1. Create a *Custom* skill in Spanish (Mexico), with *Provision your own* hosting.
+1. Create a *Custom* skill in your Echo's language, with *Provision your own* hosting. You can add the other language later.
 2. Under **Interfaces**, turn on **Audio Player**.
-3. In the model's **JSON Editor**, paste the contents of `model.json`. Save and build it.
+3. In the model's **JSON Editor**, paste the contents of `model.en-US.json` for English or `model.json` for Spanish. Save and build it. If you use both, do this in each language.
 4. Under **Endpoint**, choose HTTPS and enter `https://alexa.example.com/alexa`. Choose the certificate type your address uses: for a Cloudflare subdomain, it is the *wildcard* certificate option.
 5. Under **Test**, enable the skill in *Development*.
 
@@ -111,29 +110,28 @@ The session is stored in `private/profile` and survives restarts, although Googl
 
 ## Usage
 
-| Say | What it does |
-|---|---|
-| “Alexa, abre mi youtube y pon jazz tranquilo” | Plays the first result for “jazz tranquilo” |
-| “Alexa, abre mi youtube y pon mis favoritos” | Plays your liked videos |
-| “Alexa, abre mi youtube y pon la lista jazz para estudiar” | Finds a public playlist |
-| “Alexa, pregúntale a mi youtube qué está sonando” | Says the title |
-| “Alexa, pausa”, “continúa”, “siguiente”, “anterior” | Pause, resume, next, previous |
-| “Alexa, empieza de nuevo” | Starts over |
-| “Alexa, activa la repetición”, “desactiva la repetición” | Turns repeat on or off |
+| English | Spanish | What it does |
+|---|---|---|
+| “Alexa, open my youtube and play relaxing jazz” | «Alexa, abre mi youtube y pon jazz tranquilo» | Plays the first result |
+| “Alexa, open my youtube and play my favorites” | «Alexa, abre mi youtube y pon mis favoritos» | Plays your liked videos |
+| “Alexa, open my youtube and play the playlist study jazz” | «Alexa, abre mi youtube y pon la lista jazz para estudiar» | Finds a public playlist |
+| “Alexa, ask my youtube what's playing” | «Alexa, pregúntale a mi youtube qué está sonando» | Says the title |
+| “Alexa, pause”, “resume”, “next”, “previous” | «Alexa, pausa», «continúa», «siguiente», «anterior» | Controls playback |
+| “Alexa, start over” | «Alexa, empieza de nuevo» | Starts over |
+| “Alexa, loop on”, “loop off” | «Alexa, activa la repetición», «desactiva la repetición» | Turns repeat on or off |
 
-To ask for everything in one sentence, say “abre”: in Amazon's simulator, “abrí mi youtube y poné…” does not reach the skill.
+In Spanish, say “abre” to ask for everything in one sentence: in Amazon's simulator, “abrí mi youtube y poné…” does not reach the skill.
 
 ## Other languages
 
-The server works with any language that Alexa skills support, but the phrases and replies are in Spanish. To use another one:
+English (US) and Spanish (Mexico) are included. For another region of the same language, such as English (UK), use the same model file: replies already follow the language. For a new language:
 
-1. In the Alexa console, create the skill in your language or add that language to it.
-2. In `model.json`, translate `invocationName` and the phrases in `samples`. Don't change the intent names or `{query}`, and always keep at least one word next to `{query}`.
-3. In `index.js`, translate what Alexa says: the text is in the calls to `speak` and `reprompt`, and in the titles for liked videos and playlists.
-4. Update the text that `test.js` expects.
-5. Set your Echo to that same language and region.
+1. In the Alexa console, add your language to the skill.
+2. Copy `model.en-US.json` and translate `invocationName` and the phrases in `samples`. Don't change the intent names or `{query}`, and always keep at least one word next to `{query}`.
+3. In `index.js`, copy one of the blocks in `texts` and translate it. Use the two-letter language code as its name, such as `fr`.
+4. Set your Echo to that same language and region.
 
-Only Spanish (Mexico) has been tested. Translations are welcome.
+Translations are welcome.
 
 ## Maintenance
 
@@ -145,11 +143,11 @@ docker compose up -d --build
 docker compose restart player
 ```
 
-If `model.json` changed, paste it into the Alexa console again and build it.
+If `model.json` or `model.en-US.json` changed, paste it into the Alexa console again and build it.
 
 To stop everything, run `docker compose down`. Your YouTube session is not deleted.
 
-To use a name other than “mi youtube”, change `invocationName` in `model.json`, in lowercase, and build the model again in Amazon. Also update the name that `test.js` expects.
+To use a name other than “my youtube”, change `invocationName` in the model for your language, in lowercase, and build the model again in Amazon. Also update the name that `test.js` expects.
 
 ## Limitations
 
@@ -161,10 +159,10 @@ To use a name other than “mi youtube”, change `invocationName` in `model.jso
 
 ## Troubleshooting
 
-- **Alexa doesn't recognize “mi youtube”:** check that the Echo uses the same Amazon account and Spanish (Mexico), and that the skill is in *Development*.
+- **Alexa doesn't recognize “my youtube”:** check that the Echo uses the same Amazon account and a language you added to the skill, and that the skill is in *Development*.
 - **The skill doesn't respond:** check `docker compose logs player`. If requests don't arrive, check your tunnel. In Cloudflare, look at the security events: Bot Fight Mode can block Amazon.
-- **“Falta iniciar sesión en YouTube” (you need to sign in to YouTube):** repeat step 5.
-- **“No pude reproducir eso” (I couldn't play that):** YouTube may have changed its design. The selectors are in `index.js`.
+- **“You need to sign in to YouTube on the server”:** repeat step 5.
+- **“I couldn't play that on YouTube”:** YouTube may have changed its design. The selectors are in `index.js`.
 
 ## Security
 

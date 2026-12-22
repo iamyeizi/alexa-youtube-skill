@@ -50,7 +50,7 @@ async function command(action, query) {
       current()
       await hold(tab)
     }
-    return {info: {title: 'tus favoritos'}, done: open()}
+    return {info: {}, done: open()}
   }
   if (action === 'search' || action === 'list') {
     const list = action === 'list'
@@ -76,7 +76,7 @@ async function command(action, query) {
       await hold(tab)
     }
     const art = cover(videoId(target.href))
-    return {info: list ? {title: 'la lista ' + query, art} : {title: found.title, author: found.author, art}, done: open()}
+    return {info: list ? {art} : {title: found.title, author: found.author, art}, done: open()}
   }
   if (action === 'next' || action === 'previous') {
     const before = videoId(tab.url())
@@ -117,12 +117,31 @@ async function command(action, query) {
   return {info: ['resume','restart'].includes(action) ? await nowPlaying(tab) : null}
 }
 
-function spoken({title, author}) {
+const texts = {
+  es: {
+    help: 'Puedes decir, por ejemplo, pon jazz tranquilo.', ask: '¿Qué quieres escuchar?',
+    playing: what => `Reproduciendo ${what}.`, now: what => `Está sonando ${what}.`, silent: 'No hay nada sonando.',
+    by: ', de ', likes: 'tus favoritos', list: name => 'la lista ' + name,
+    loopOn: 'Repito este video.', loopOff: 'Dejo de repetir.', loopFailed: 'No pude cambiar la repetición.',
+    noTitle: 'No entendí el título.', login: 'Falta iniciar sesión en YouTube en el servidor.',
+    failed: 'No pude reproducir eso en YouTube.'
+  },
+  en: {
+    help: 'You can say, for example, play relaxing jazz.', ask: 'What would you like to hear?',
+    playing: what => `Playing ${what}.`, now: what => `This is ${what}.`, silent: 'Nothing is playing.',
+    by: ', by ', likes: 'your liked videos', list: name => 'the playlist ' + name,
+    loopOn: 'Repeating this video.', loopOff: 'Repeat is off.', loopFailed: "I couldn't change repeat.",
+    noTitle: "I didn't catch the title.", login: 'You need to sign in to YouTube on the server.',
+    failed: "I couldn't play that on YouTube."
+  }
+}
+
+function spoken({title, author}, by) {
   const clean = title.replace(/[([][^)\]]*(oficial|official|video|lyric|letra|audio|hd|4k)[^)\]]*[)\]]/gi, '')
     .replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || title
   const short = clean.length > 70 ? clean.split(' | ')[0].trim() || clean : clean
-  const by = author && !clean.toLowerCase().includes(author.toLowerCase()) ? ', de ' + author : ''
-  return Alexa.escapeXmlCharacters(short + by)
+  const artist = author && !clean.toLowerCase().includes(author.toLowerCase()) ? by + author : ''
+  return Alexa.escapeXmlCharacters(short + artist)
 }
 
 function createApp({id, origin, run = command, device, wait = 6000} = {}) {
@@ -142,10 +161,11 @@ function createApp({id, origin, run = command, device, wait = 6000} = {}) {
     canHandle: () => true,
     async handle({requestEnvelope: e, responseBuilder: b}) {
       const r = e.request
+      const t = texts[r.locale?.slice(0, 2)] || texts.es
       if (device && e.context.System.device.deviceId !== device) return b.getResponse()
       if (r.type === 'AudioPlayer.PlaybackFailed' && active?.token === r.token) stop()
       if (r.type === 'LaunchRequest' || r.intent?.name === 'AMAZON.HelpIntent')
-        return b.speak('Puedes decir, por ejemplo, pon jazz tranquilo.').reprompt('¿Qué quieres escuchar?').getResponse()
+        return b.speak(t.help).reprompt(t.ask).getResponse()
       const name = r.intent?.name || r.type
       if (['AMAZON.StopIntent','AMAZON.CancelIntent','AMAZON.PauseIntent','PlaybackController.PauseCommandIssued'].includes(name)) {
         stop()
@@ -154,12 +174,12 @@ function createApp({id, origin, run = command, device, wait = 6000} = {}) {
       const voice = r.type === 'IntentRequest'
       if (name === 'NowPlayingIntent') {
         const info = active && (await run('info').catch(() => null))?.info
-        return b.speak(info ? 'Está sonando ' + spoken(info) + '.' : 'No hay nada sonando.').getResponse()
+        return b.speak(info ? t.now(spoken(info, t.by)) : t.silent).getResponse()
       }
       if (name === 'AMAZON.LoopOnIntent' || name === 'AMAZON.LoopOffIntent') {
         const on = name === 'AMAZON.LoopOnIntent'
         const ok = await run(on ? 'loopOn' : 'loopOff').then(() => true, () => false)
-        return b.speak(!ok ? 'No pude cambiar la repetición.' : on ? 'Repito este video.' : 'Dejo de repetir.').getResponse()
+        return b.speak(!ok ? t.loopFailed : on ? t.loopOn : t.loopOff).getResponse()
       }
       const action = {LikesIntent:'likes',PlayIntent:'search', ListIntent:'list','AMAZON.ResumeIntent':'resume',
         'AMAZON.NextIntent':'next','AMAZON.PreviousIntent':'previous',
@@ -168,7 +188,7 @@ function createApp({id, origin, run = command, device, wait = 6000} = {}) {
         'PlaybackController.NextCommandIssued':'next'}[name]
       if (!action) return b.getResponse()
       const query = r.intent?.slots?.query?.value?.trim()
-      if (['search','list'].includes(action) && !query) return b.speak('No entendí el título.').getResponse()
+      if (['search','list'].includes(action) && !query) return b.speak(t.noTitle).getResponse()
       clearTimeout(timer)
       encoder?.kill()
       const item = active = {token: randomUUID(), key: randomUUID(), expires: Date.now()+120000, rewind: action !== 'resume'}
@@ -187,9 +207,11 @@ function createApp({id, origin, run = command, device, wait = 6000} = {}) {
         new Promise(done => { late = setTimeout(done, wait) })
       ])
       clearTimeout(late)
-      if (result?.failed) return voice ? b.speak(result.login ? 'Falta iniciar sesión en YouTube en el servidor.' : 'No pude reproducir eso en YouTube.').getResponse() : b.getResponse()
+      if (result?.failed) return voice ? b.speak(result.login ? t.login : t.failed).getResponse() : b.getResponse()
       const info = result?.info
-      if (info && ['search','list','likes'].includes(action)) b.speak('Reproduciendo ' + spoken(info) + '.')
+      if (info && action === 'likes') info.title = t.likes
+      if (info && action === 'list') info.title = t.list(query)
+      if (info && ['search','list','likes'].includes(action)) b.speak(t.playing(spoken(info, t.by)))
       const metadata = info ? {title: info.title, subtitle: info.author || 'YouTube',
         ...(info.art && {art: {sources: [{url: info.art}]}})} : undefined
       b.addAudioPlayerPlayDirective('REPLACE_ALL', origin+'/audio/'+item.key+'.mp3', item.token, 0, undefined, metadata)

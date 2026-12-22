@@ -7,7 +7,19 @@
           "name": "Mi YouTube",
           "summary": "Controla el sonido del navegador de tu servidor.",
           "description": "Reproduce el audio de una búsqueda o una lista desde el servidor personal.",
-          "examplePhrases": ["Alexa, abre mi youtube", "Alexa, pídele a mi youtube que ponga jazz"]
+          "examplePhrases": [
+            "Alexa, abre mi youtube",
+            "Alexa, pídele a mi youtube que ponga jazz"
+          ]
+        },
+        "en-US": {
+          "name": "My YouTube",
+          "summary": "Controls the sound of your server's browser.",
+          "description": "Plays the audio of a search or playlist from your personal server.",
+          "examplePhrases": [
+            "Alexa, open my youtube",
+            "Alexa, ask my youtube to play jazz"
+          ]
         }
       },
       "isAvailableWorldwide": true,
@@ -20,7 +32,11 @@
           "uri": "https://alexa.example.com/alexa",
           "sslCertificateType": "Wildcard"
         },
-        "interfaces": [{"type":"AUDIO_PLAYER"}]
+        "interfaces": [
+          {
+            "type": "AUDIO_PLAYER"
+          }
+        ]
       }
     }
   }

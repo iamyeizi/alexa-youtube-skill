@@ -73,3 +73,28 @@ test('controles, demora y errores', async () => {
   assert.match(bad.outputSpeech.ssml,/No pude reproducir/)
   assert.equal(bad.directives,undefined)
 })
+
+test('inglés y español', async () => {
+  const context = {System:{application:{applicationId:id},device:{deviceId:'test'}}}
+  const say = async (skill, locale, request) => (await skill.invoke({version:'1.0',context,
+    request:{requestId:'1',locale,...request}})).response
+  const intent = name => ({type:'IntentRequest',intent:{name,slots:{query:{value:'jazz'}}}})
+  const run = async action => ({info: ['likes','list'].includes(action) ? {} : {title:'Song',author:'Band'}})
+  const {skill} = createApp({id,origin,run})
+  const cases = [
+    ['PlayIntent',/Playing Song, by Band\./,/Reproduciendo Song, de Band\./],
+    ['LikesIntent',/Playing your liked videos\./,/Reproduciendo tus favoritos\./],
+    ['ListIntent',/Playing the playlist jazz\./,/Reproduciendo la lista jazz\./],
+    ['NowPlayingIntent',/This is Song/,/Está sonando Song/],
+    ['AMAZON.LoopOnIntent',/Repeating/,/Repito/]
+  ]
+  for (const [name,en,es] of cases) {
+    assert.match((await say(skill,'en-US',intent(name))).outputSpeech.ssml,en)
+    assert.match((await say(skill,'es-MX',intent(name))).outputSpeech.ssml,es)
+  }
+  assert.match((await say(skill,'en-GB',{type:'LaunchRequest'})).outputSpeech.ssml,/play relaxing jazz/)
+  assert.match((await say(skill,'fr-FR',{type:'LaunchRequest'})).outputSpeech.ssml,/pon jazz/)
+  const names = file => require(file).interactionModel.languageModel.intents.map(i => i.name)
+  assert.deepEqual(names('./model.en-US.json'),names('./model.json'))
+  assert.equal(require('./model.en-US.json').interactionModel.languageModel.invocationName,'my youtube')
+})

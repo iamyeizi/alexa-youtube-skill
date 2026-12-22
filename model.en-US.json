@@ -1,0 +1,112 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "my youtube",
+      "intents": [
+        {
+          "name": "PlayIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "play {query}",
+            "play music by {query}",
+            "play songs by {query}",
+            "put on {query}",
+            "search for {query}",
+            "find {query}",
+            "i want to listen to {query}",
+            "i want to hear {query}"
+          ]
+        },
+        {
+          "name": "ListIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "play the playlist {query}",
+            "play playlist {query}",
+            "put on the playlist {query}",
+            "find the playlist {query}",
+            "search for the playlist {query}"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "LikesIntent",
+          "samples": [
+            "play my favorites",
+            "play my likes",
+            "play my liked videos",
+            "play the videos i like",
+            "put on my favorites",
+            "put on my liked videos"
+          ]
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StartOverIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.RepeatIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOnIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOffIntent",
+          "samples": []
+        },
+        {
+          "name": "NowPlayingIntent",
+          "samples": [
+            "what's playing",
+            "what is playing",
+            "what's this song",
+            "what song is this",
+            "what song is playing",
+            "what am i listening to",
+            "what is this song called"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}
