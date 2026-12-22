@@ -1,3 +1,5 @@
+[![Apoyame en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/iamyeizi)
+
 # Mi YouTube para Alexa
 
 [English](README.md) · **Español**
