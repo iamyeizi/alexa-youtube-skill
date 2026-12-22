@@ -20,7 +20,7 @@ El servidor usa el SDK de Amazon para verificar la firma, la fecha y el ID de la
 
 ## Qué necesitás
 
-- **Un dominio propio.** Amazon exige que la skill responda en una dirección HTTPS pública, en el puerto 443 y con un certificado válido. Este proyecto lo resuelve con un túnel de Cloudflare, que necesita un dominio administrado en tu cuenta de Cloudflare. Si ya tenés otra forma de publicar una dirección HTTPS estable, también sirve, pero tenés que adaptar `compose.yaml`.
+- **Una dirección HTTPS pública y estable.** Amazon la exige, en el puerto 443 y con un certificado válido. Podés usar **cualquier túnel** o proxy inverso que te la dé. Yo usé Cloudflare Tunnel, que es lo que trae `compose.yaml` y necesita un **dominio propio** en tu cuenta de Cloudflare. Otros servicios, como Tailscale Funnel o ngrok, te dan una dirección suya y no necesitás dominio.
 - Un servidor Linux siempre encendido, con Docker Compose y unos 2 GB de memoria libres.
 - Una cuenta de [desarrollador de Alexa](https://developer.amazon.com/alexa/console/ask), la misma que usa tu Echo.
 - Un Echo configurado en **Español (México)**. Para otro idioma hay que crear el modelo en ese idioma.
@@ -43,9 +43,21 @@ El contenedor usa el UID 1000. Si tu usuario tiene otro, ejecutá `sudo chown -R
 
 ### 2. Creá el túnel
 
+#### Con Cloudflare (incluido)
+
 1. En Cloudflare, creá un túnel de tipo Cloudflared y copiá su token.
 2. Agregale una dirección pública, por ejemplo `alexa.example.com`, que apunte al servicio `http://player:8765`.
 3. Guardá solo el token en `private/tunnel-token`, con permisos 600. El túnel también corre con el UID 1000 y tiene que poder leerlo.
+
+#### Con otro túnel
+
+1. Apuntalo a `http://127.0.0.1:8765` desde el mismo servidor.
+2. Usá la dirección que te dé en lugar de `https://alexa.example.com` en todos los pasos. Tiene que ser fija: si cambia, hay que actualizarla en Amazon y en `private/config`.
+3. No hace falta `private/tunnel-token`. En el paso 4, y al actualizar, iniciá solo el reproductor con `docker compose up -d --build player`.
+
+Solo probé Cloudflare; con otros servicios puede hacer falta algún ajuste.
+
+#### En cualquier caso
 
 Nunca publiques los puertos 6081 ni 9222: dan control del navegador.
 
@@ -56,7 +68,7 @@ En la [consola de Alexa](https://developer.amazon.com/alexa/console/ask):
 1. Creá una skill personalizada (*Custom*) en Español (México), con alojamiento propio (*Provision your own*).
 2. En **Interfaces**, activá **Audio Player**.
 3. En el **JSON Editor** del modelo, pegá el contenido de `model.json`. Guardá y compilá.
-4. En **Endpoint**, elegí HTTPS y poné `https://alexa.example.com/alexa`. Para un subdominio de Cloudflare, elegí la opción de certificado comodín (*wildcard*).
+4. En **Endpoint**, elegí HTTPS y poné `https://alexa.example.com/alexa`. Elegí el tipo de certificado que use tu dirección: para un subdominio de Cloudflare es la opción de certificado comodín (*wildcard*).
 5. En **Test**, habilitá la skill en *Development*.
 
 `skill.json` es el manifiesto equivalente, por si preferís usar ASK CLI. Cambiale la dirección antes de cargarlo.
@@ -71,7 +83,7 @@ PUBLIC_URL=https://alexa.example.com
 ```
 
 ```bash
-chmod 600 private/config private/tunnel-token
+chmod 600 private/config
 docker compose up -d --build
 curl https://alexa.example.com/health
 ```
@@ -135,7 +147,7 @@ Para usar otro nombre en vez de «mi youtube», cambiá `invocationName` en `mod
 ## Problemas comunes
 
 - **Alexa no reconoce «mi youtube»:** revisá que el Echo use la misma cuenta de Amazon y Español (México), y que la skill esté en *Development*.
-- **La skill no responde:** mirá `docker compose logs player`. Si los pedidos no llegan, revisá los eventos de seguridad de Cloudflare: Bot Fight Mode puede bloquear a Amazon.
+- **La skill no responde:** mirá `docker compose logs player`. Si los pedidos no llegan, revisá tu túnel. En Cloudflare, mirá los eventos de seguridad: Bot Fight Mode puede bloquear a Amazon.
 - **«Falta iniciar sesión en YouTube»:** repetí el paso 5.
 - **«No pude reproducir eso»:** puede que YouTube haya cambiado su diseño. Los selectores están en `index.js`.
 
