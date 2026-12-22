@@ -37,8 +37,8 @@ In the examples, replace `alexa.example.com` with your address.
 ### 1. Prepare the files
 
 ```bash
-git clone https://github.com/iamyeizi/alexa-yt-skill.git
-cd alexa-yt-skill
+git clone https://github.com/iamyeizi/alexa-youtube-skill.git
+cd alexa-youtube-skill
 mkdir -p private/profile
 chmod 700 private private/profile
 ```
