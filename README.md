@@ -1,36 +1,39 @@
-# Mi YouTube para Alexa
+# My YouTube for Alexa
 
-Escuchá YouTube en tu Echo con tu propia cuenta, desde un servidor tuyo.
+**English** · [Español](README.es.md)
 
-*Self-hosted Alexa skill (Spanish, es-MX) that plays YouTube audio on an Echo through a real browser running in Docker.*
+Listen to YouTube on your Echo with your own account, from your own server.
 
-> «Alexa, abre mi youtube y pon jazz tranquilo»
+> “Alexa, abre mi youtube y pon jazz tranquilo”
+> (“Alexa, open my youtube and play relaxing jazz”)
 
-Es un proyecto personal y experimental, pensado para que cada persona instale su propia copia en modo desarrollo. No es oficial, no está afiliado a Amazon, Google ni YouTube y puede dejar de funcionar si alguno cambia algo. Revisá sus condiciones de uso antes de instalarlo.
+**The skill currently understands and speaks Spanish only.** You can adapt it to another language by translating two files: see [Other languages](#other-languages).
 
-**Contenido:** [Cómo funciona](#cómo-funciona) · [Qué necesitás](#qué-necesitás) · [Instalación](#instalación) · [Uso](#uso) · [Mantenimiento](#mantenimiento) · [Limitaciones](#limitaciones) · [Problemas comunes](#problemas-comunes) · [Seguridad](#seguridad) · [Desarrollo](#desarrollo)
+This is a personal, experimental project. Each person installs their own copy in development mode. It is unofficial, is not affiliated with Amazon, Google or YouTube, and may stop working if any of them changes something. Review their terms of use before installing it.
 
-## Cómo funciona
+**Contents:** [How it works](#how-it-works) · [Requirements](#requirements) · [Installation](#installation) · [Usage](#usage) · [Other languages](#other-languages) · [Maintenance](#maintenance) · [Limitations](#limitations) · [Troubleshooting](#troubleshooting) · [Security](#security) · [Development](#development)
 
-1. Alexa recibe el pedido y se lo manda a tu servidor por HTTPS.
-2. Un Chromium dentro de un contenedor busca y reproduce el video en YouTube.
-3. PulseAudio toma el sonido del contenedor y FFmpeg lo transmite en MP3 al Echo.
+## How it works
 
-El servidor usa el SDK de Amazon para verificar la firma, la fecha y el ID de la skill. Cada enlace de audio es aleatorio y acepta conexiones nuevas durante dos minutos.
+1. Alexa receives your request and sends it to your server over HTTPS.
+2. Chromium, running in a container, finds the video and plays it on YouTube.
+3. PulseAudio captures the container's sound and FFmpeg streams it to the Echo as MP3.
 
-## Qué necesitás
+The server uses Amazon's SDK to verify the signature, timestamp and skill ID. Each audio link is random and accepts new connections for two minutes.
 
-- **Una dirección HTTPS pública y estable.** Amazon la exige, en el puerto 443 y con un certificado válido. Podés usar **cualquier túnel** o proxy inverso que te la dé. Yo usé Cloudflare Tunnel, que es lo que trae `compose.yaml` y necesita un **dominio propio** en tu cuenta de Cloudflare. Otros servicios, como Tailscale Funnel o ngrok, te dan una dirección suya y no necesitás dominio.
-- Un servidor Linux siempre encendido, con Docker Compose y unos 2 GB de memoria libres.
-- Una cuenta de [desarrollador de Alexa](https://developer.amazon.com/alexa/console/ask), la misma que usa tu Echo.
-- Un Echo configurado en **Español (México)**. Para otro idioma hay que crear el modelo en ese idioma.
-- Opcional: una cuenta de YouTube. Hace falta para los favoritos y, si tenés Premium, evita los anuncios.
+## Requirements
 
-## Instalación
+- **A stable public HTTPS address.** Amazon requires one on port 443 with a valid certificate. You can use **any tunnel** or reverse proxy that provides it. I used Cloudflare Tunnel, which is included in `compose.yaml` and needs **your own domain** in your Cloudflare account. Other services, such as Tailscale Funnel or ngrok, give you an address of their own, so you don't need a domain.
+- An always-on Linux server with Docker Compose and about 2 GB of free memory.
+- An [Alexa developer](https://developer.amazon.com/alexa/console/ask) account, using the same Amazon account as your Echo.
+- An Echo set to **Spanish (Mexico)**. To use another language, see [Other languages](#other-languages).
+- Optional: a YouTube account. You need one to play your liked videos, and Premium removes the ads.
 
-En los ejemplos, reemplazá `alexa.example.com` por tu dirección.
+## Installation
 
-### 1. Prepará los archivos
+In the examples, replace `alexa.example.com` with your address.
+
+### 1. Prepare the files
 
 ```bash
 git clone https://github.com/iamyeizi/alexa-yt-skill.git
@@ -39,46 +42,46 @@ mkdir -p private/profile
 chmod 700 private private/profile
 ```
 
-El contenedor usa el UID 1000. Si tu usuario tiene otro, ejecutá `sudo chown -R 1000:1000 private/profile`.
+The container runs as UID 1000. If your user has a different one, run `sudo chown -R 1000:1000 private/profile`.
 
-### 2. Creá el túnel
+### 2. Create the tunnel
 
-#### Con Cloudflare (incluido)
+#### With Cloudflare (included)
 
-1. En Cloudflare, creá un túnel de tipo Cloudflared y copiá su token.
-2. Agregale una dirección pública, por ejemplo `alexa.example.com`, que apunte al servicio `http://player:8765`.
-3. Guardá solo el token en `private/tunnel-token`, con permisos 600. El túnel también corre con el UID 1000 y tiene que poder leerlo.
+1. In Cloudflare, create a Cloudflared tunnel and copy its token.
+2. Add a public address, such as `alexa.example.com`, that points to the service `http://player:8765`.
+3. Save only the token in `private/tunnel-token`, with permissions 600. The tunnel also runs as UID 1000 and must be able to read it.
 
-#### Con otro túnel
+#### With another tunnel
 
-1. Apuntalo a `http://127.0.0.1:8765` desde el mismo servidor.
-2. Usá la dirección que te dé en lugar de `https://alexa.example.com` en todos los pasos. Tiene que ser fija: si cambia, hay que actualizarla en Amazon y en `private/config`.
-3. No hace falta `private/tunnel-token`. En el paso 4, y al actualizar, iniciá solo el reproductor con `docker compose up -d --build player`.
+1. Point it to `http://127.0.0.1:8765` from the same server.
+2. Use the address it gives you instead of `https://alexa.example.com` in every step. It must be permanent: if it changes, you have to update it in Amazon and in `private/config`.
+3. You don't need `private/tunnel-token`. In step 4, and when updating, start only the player with `docker compose up -d --build player`.
 
-Solo probé Cloudflare; con otros servicios puede hacer falta algún ajuste.
+I have only tested Cloudflare; other services may need some adjustments.
 
-#### En cualquier caso
+#### In either case
 
-Nunca publiques los puertos 6081 ni 9222: dan control del navegador.
+Never expose ports 6081 or 9222: they give control of the browser.
 
-### 3. Creá la skill en Amazon
+### 3. Create the skill in Amazon
 
-En la [consola de Alexa](https://developer.amazon.com/alexa/console/ask):
+In the [Alexa console](https://developer.amazon.com/alexa/console/ask):
 
-1. Creá una skill personalizada (*Custom*) en Español (México), con alojamiento propio (*Provision your own*).
-2. En **Interfaces**, activá **Audio Player**.
-3. En el **JSON Editor** del modelo, pegá el contenido de `model.json`. Guardá y compilá.
-4. En **Endpoint**, elegí HTTPS y poné `https://alexa.example.com/alexa`. Elegí el tipo de certificado que use tu dirección: para un subdominio de Cloudflare es la opción de certificado comodín (*wildcard*).
-5. En **Test**, habilitá la skill en *Development*.
+1. Create a *Custom* skill in Spanish (Mexico), with *Provision your own* hosting.
+2. Under **Interfaces**, turn on **Audio Player**.
+3. In the model's **JSON Editor**, paste the contents of `model.json`. Save and build it.
+4. Under **Endpoint**, choose HTTPS and enter `https://alexa.example.com/alexa`. Choose the certificate type your address uses: for a Cloudflare subdomain, it is the *wildcard* certificate option.
+5. Under **Test**, enable the skill in *Development*.
 
-`skill.json` es el manifiesto equivalente, por si preferís usar ASK CLI. Cambiale la dirección antes de cargarlo.
+`skill.json` is the equivalent manifest, in case you prefer ASK CLI. Change its address before uploading it.
 
-### 4. Configurá e iniciá
+### 4. Configure and start
 
-Creá `private/config` con el ID de tu skill y tu dirección:
+Create `private/config` with your skill ID and address:
 
 ```
-SKILL_ID=amzn1.ask.skill.TU-ID
+SKILL_ID=amzn1.ask.skill.YOUR-ID
 PUBLIC_URL=https://alexa.example.com
 ```
 
@@ -88,41 +91,53 @@ docker compose up -d --build
 curl https://alexa.example.com/health
 ```
 
-Tiene que responder `{"configured":true}`. Eso indica que el servidor está publicado y tiene las dos variables, no que sean correctas.
+It should return `{"configured":true}`. This means the server is reachable and both variables are set, not that their values are correct.
 
-Para aceptar un único Echo, agregá `DEVICE_ID` con el valor de `context.System.device.deviceId` de una solicitud suya. Después de cambiar `private/config`, ejecutá `docker compose up -d`.
+To accept a single Echo, add `DEVICE_ID` with the value of `context.System.device.deviceId` from one of its requests. After changing `private/config`, run `docker compose up -d`.
 
-### 5. Iniciá sesión en YouTube (opcional)
+### 5. Sign in to YouTube (optional)
 
-Desde tu computadora:
+From your computer:
 
 ```bash
-ssh -t -L 6081:127.0.0.1:6081 USUARIO@IP_DEL_SERVIDOR 'cd RUTA_DEL_PROYECTO && ./login.sh'
+ssh -t -L 6081:127.0.0.1:6081 USER@SERVER_IP 'cd PROJECT_PATH && ./login.sh'
 ```
 
-Abrí [la consola temporal](http://127.0.0.1:6081/vnc.html?autoconnect=true&resize=scale), poné la clave que muestra la terminal e iniciá sesión. Se cierra a los 10 minutos o con Ctrl+C.
+Open [the temporary console](http://127.0.0.1:6081/vnc.html?autoconnect=true&resize=scale), enter the password shown in the terminal (“Clave temporal”) and sign in. It closes after 10 minutes, or when you press Ctrl+C.
 
-Podés copiar y pegar con Cmd o Ctrl si le das permiso al sitio. El texto se escribe tecla por tecla, así que cada salto de línea aprieta Enter.
+You can copy and paste with Cmd or Ctrl if you give the site permission. The text is typed key by key, so every line break presses Enter.
 
-La sesión queda en `private/profile` y se conserva al reiniciar, aunque Google puede volver a pedir una verificación. Podés revocarla en [tus dispositivos](https://myaccount.google.com/device-activity).
+The session is stored in `private/profile` and survives restarts, although Google may ask you to verify it again. You can revoke it from [your devices](https://myaccount.google.com/device-activity).
 
-## Uso
+## Usage
 
-| Decís | Qué hace |
+| Say | What it does |
 |---|---|
-| «Alexa, abre mi youtube y pon jazz tranquilo» | Pone el primer resultado |
-| «Alexa, abre mi youtube y pon mis favoritos» | Pone tus videos con «Me gusta» |
-| «Alexa, abre mi youtube y pon la lista jazz para estudiar» | Busca una lista pública |
-| «Alexa, pregúntale a mi youtube qué está sonando» | Dice el título |
-| «Alexa, pausa», «continúa», «siguiente», «anterior» | Controla la reproducción |
-| «Alexa, empieza de nuevo» | Vuelve al principio |
-| «Alexa, activa la repetición», «desactiva la repetición» | Repite el video o deja de hacerlo |
+| “Alexa, abre mi youtube y pon jazz tranquilo” | Plays the first result for “jazz tranquilo” |
+| “Alexa, abre mi youtube y pon mis favoritos” | Plays your liked videos |
+| “Alexa, abre mi youtube y pon la lista jazz para estudiar” | Finds a public playlist |
+| “Alexa, pregúntale a mi youtube qué está sonando” | Says the title |
+| “Alexa, pausa”, “continúa”, “siguiente”, “anterior” | Pause, resume, next, previous |
+| “Alexa, empieza de nuevo” | Starts over |
+| “Alexa, activa la repetición”, “desactiva la repetición” | Turns repeat on or off |
 
-Para pedir todo en una frase decí «abre»: en el simulador de Amazon, «abrí mi youtube y poné…» no llega a la skill.
+To ask for everything in one sentence, say “abre”: in Amazon's simulator, “abrí mi youtube y poné…” does not reach the skill.
 
-## Mantenimiento
+## Other languages
 
-Para actualizar:
+The server works with any language that Alexa skills support, but the phrases and replies are in Spanish. To use another one:
+
+1. In the Alexa console, create the skill in your language or add that language to it.
+2. In `model.json`, translate `invocationName` and the phrases in `samples`. Don't change the intent names or `{query}`, and always keep at least one word next to `{query}`.
+3. In `index.js`, translate what Alexa says: the text is in the calls to `speak` and `reprompt`, and in the titles for liked videos and playlists.
+4. Update the text that `test.js` expects.
+5. Set your Echo to that same language and region.
+
+Only Spanish (Mexico) has been tested. Translations are welcome.
+
+## Maintenance
+
+To update:
 
 ```bash
 git pull
@@ -130,50 +145,50 @@ docker compose up -d --build
 docker compose restart player
 ```
 
-Si cambió `model.json`, volvé a pegarlo en la consola de Alexa y compilalo.
+If `model.json` changed, paste it into the Alexa console again and build it.
 
-Para detener todo, ejecutá `docker compose down`. La sesión de YouTube no se borra.
+To stop everything, run `docker compose down`. Your YouTube session is not deleted.
 
-Para usar otro nombre en vez de «mi youtube», cambiá `invocationName` en `model.json`, en minúsculas, y volvé a compilar el modelo en Amazon. Actualizá también el nombre que espera `test.js`.
+To use a name other than “mi youtube”, change `invocationName` in `model.json`, in lowercase, and build the model again in Amazon. Also update the name that `test.js` expects.
 
-## Limitaciones
+## Limitations
 
-- Hay un solo navegador, así que suena una sola cosa a la vez.
-- No hay modo aleatorio ni acceso por nombre a tus listas privadas.
-- Cada reproducción dura como máximo cuatro horas.
-- Sin Premium puede haber anuncios.
-- Si YouTube tarda más de seis segundos, empieza sin anunciar el título.
+- There is a single browser, so only one thing can play at a time.
+- There is no shuffle mode, and you can't ask for your private playlists by name.
+- Each playback session lasts four hours at most.
+- Without Premium, there may be ads.
+- If YouTube takes more than six seconds, playback starts without announcing the title.
 
-## Problemas comunes
+## Troubleshooting
 
-- **Alexa no reconoce «mi youtube»:** revisá que el Echo use la misma cuenta de Amazon y Español (México), y que la skill esté en *Development*.
-- **La skill no responde:** mirá `docker compose logs player`. Si los pedidos no llegan, revisá tu túnel. En Cloudflare, mirá los eventos de seguridad: Bot Fight Mode puede bloquear a Amazon.
-- **«Falta iniciar sesión en YouTube»:** repetí el paso 5.
-- **«No pude reproducir eso»:** puede que YouTube haya cambiado su diseño. Los selectores están en `index.js`.
+- **Alexa doesn't recognize “mi youtube”:** check that the Echo uses the same Amazon account and Spanish (Mexico), and that the skill is in *Development*.
+- **The skill doesn't respond:** check `docker compose logs player`. If requests don't arrive, check your tunnel. In Cloudflare, look at the security events: Bot Fight Mode can block Amazon.
+- **“Falta iniciar sesión en YouTube” (you need to sign in to YouTube):** repeat step 5.
+- **“No pude reproducir eso” (I couldn't play that):** YouTube may have changed its design. The selectors are in `index.js`.
 
-## Seguridad
+## Security
 
-- `private/` contiene la sesión de Google y el token del túnel. Está en `.gitignore`: no la subas ni la compartas. Quien la tenga puede acceder a tu cuenta.
-- Conviene usar una cuenta de YouTube aparte y no guardar contraseñas en ese navegador.
-- Chromium corre sin su aislamiento interno, dentro de un contenedor sin privilegios ni capacidades de Linux. El servidor y quienes usen Docker en él tienen que ser de confianza.
+- `private/` contains your Google session and the tunnel token. It is in `.gitignore`: don't upload or share it. Anyone who has it can access your account.
+- Consider using a separate YouTube account, and don't save passwords in that browser.
+- Chromium runs without its internal sandbox, inside a container with no Linux privileges or capabilities. You must trust the server and anyone who uses Docker on it.
 
-## Desarrollo
+## Development
 
-Con Node 22.12 o posterior:
+With Node 22.12 or later:
 
 ```bash
 npm ci
 npm test
 ```
 
-Después de editar `index.js`, este comando reinicia solo el servidor y deja abierto el navegador:
+After editing `index.js`, this command restarts only the server and leaves the browser open:
 
 ```bash
 docker compose exec player pkill -x node
 ```
 
-Si tu editor reemplaza el archivo en vez de modificarlo, usá `docker compose restart player`. No uses `docker kill`: Chromium necesita cerrarse normalmente para guardar la sesión.
+If your editor replaces the file instead of modifying it, use `docker compose restart player`. Don't use `docker kill`: Chromium has to close normally to save the session.
 
-## Licencia
+## License
 
 [MIT](LICENSE)
