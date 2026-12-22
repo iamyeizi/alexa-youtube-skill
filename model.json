@@ -1,0 +1,115 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "mi youtube",
+      "intents": [
+        {
+          "name": "PlayIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "pon {query}",
+            "pon música de {query}",
+            "reproduce {query}",
+            "busca {query}",
+            "quiero escuchar {query}",
+            "poné {query}",
+            "pone {query}",
+            "poné música de {query}",
+            "pone música de {query}"
+          ]
+        },
+        {
+          "name": "ListIntent",
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "pon la lista {query}",
+            "reproduce la lista {query}",
+            "busca la lista {query}",
+            "poné la lista {query}",
+            "pone la lista {query}"
+          ]
+        },
+        {
+          "name": "AMAZON.PauseIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.ResumeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NextIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "LikesIntent",
+          "samples": [
+            "pon mis favoritos",
+            "reproduce mis favoritos",
+            "pon los videos que me gustan",
+            "poné mis favoritos",
+            "pone mis favoritos",
+            "poné los videos que me gustan",
+            "pone los videos que me gustan"
+          ]
+        },
+        {
+          "name": "AMAZON.PreviousIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StartOverIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.RepeatIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOnIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.LoopOffIntent",
+          "samples": []
+        },
+        {
+          "name": "NowPlayingIntent",
+          "samples": [
+            "qué está sonando",
+            "qué suena",
+            "qué canción es esta",
+            "qué canción está sonando",
+            "qué estoy escuchando",
+            "cómo se llama esta canción",
+            "cómo se llama este tema",
+            "qué tema es este"
+          ]
+        }
+      ],
+      "types": []
+    }
+  }
+}

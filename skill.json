@@ -1,0 +1,27 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "es-MX": {
+          "name": "Mi YouTube",
+          "summary": "Controla el sonido del navegador de tu servidor.",
+          "description": "Reproduce el audio de una búsqueda o una lista desde el servidor personal.",
+          "examplePhrases": ["Alexa, abre mi youtube", "Alexa, pídele a mi youtube que ponga jazz"]
+        }
+      },
+      "isAvailableWorldwide": true,
+      "category": "MUSIC_AND_AUDIO_ACCESSORIES",
+      "distributionCountries": []
+    },
+    "apis": {
+      "custom": {
+        "endpoint": {
+          "uri": "https://alexa.example.com/alexa",
+          "sslCertificateType": "Wildcard"
+        },
+        "interfaces": [{"type":"AUDIO_PLAYER"}]
+      }
+    }
+  }
+}

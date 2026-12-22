@@ -1,0 +1,20 @@
+# Credenciales, sesión de Google, túnel y cliente de Amazon
+private/
+.env*
+*.pem
+*.key
+*.token
+cookies*.txt
+
+# Dependencias
+node_modules/
+.venv/
+
+# Archivos locales y temporales
+.playwright-mcp/
+.claude/settings.local.json
+*.log
+*.mp3
+.DS_Store
+.vscode/
+.idea/

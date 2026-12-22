@@ -1,0 +1,244 @@
+const express = require('express')
+const { ExpressAdapter } = require('ask-sdk-express-adapter')
+const Alexa = require('ask-sdk-core')
+const { randomUUID } = require('node:crypto')
+const { spawn } = require('node:child_process')
+const puppeteer = require('puppeteer-core')
+
+let browser
+async function page() {
+  if (!browser?.connected) {
+    browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:9222', defaultViewport: null })
+  }
+  const pages = await browser.pages()
+  return pages.find(p => p.url().startsWith('https://www.youtube.com/')) || browser.newPage()
+}
+
+const videoId = url => new URL(url).searchParams.get('v')
+const cover = id => id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined
+
+async function nowPlaying(tab) {
+  const data = await tab.evaluate(() => {
+    const d = document.querySelector('#movie_player')?.getVideoData?.()
+    return d?.video_id ? {id: d.video_id, title: d.title, author: d.author} : null
+  })
+  return data && {title: data.title, author: data.author, art: cover(data.id)}
+}
+
+// Deja el video listo y en pausa. Suena recién cuando el Echo se conecta (acción start).
+async function hold(tab) {
+  const video = await tab.waitForSelector('video', {timeout: 6000})
+  await video.evaluate(v => v.pause())
+}
+
+let turn = 0
+// Devuelve {info, done}: info alcanza para responderle a Alexa y done termina cuando el video está cargado.
+async function command(action, query) {
+  const mine = ['info','loopOn','loopOff'].includes(action) ? turn : ++turn
+  const current = () => { if (mine !== turn) throw Error('Pedido reemplazado') }
+  const tab = await page()
+  if (action === 'info') return {info: await nowPlaying(tab)}
+  if (action === 'likes') {
+    await tab.goto('https://www.youtube.com/playlist?list=LL', {waitUntil:'domcontentloaded'})
+    if (await tab.evaluate(() => window.ytcfg?.get('LOGGED_IN') === false)) throw Object.assign(Error('Sin sesión'), {code: 'LOGIN'})
+    const first = await tab.waitForSelector(
+      'yt-lockup-view-model a[href*="/watch?"][href*="list=LL"], ytd-playlist-video-renderer a#video-title', {timeout:12000})
+    const href = await first.evaluate(a => a.href)
+    current()
+    const open = async () => {
+      await tab.goto(href, {waitUntil:'domcontentloaded', timeout:20000})
+      current()
+      await hold(tab)
+    }
+    return {info: {title: 'tus favoritos'}, done: open()}
+  }
+  if (action === 'search' || action === 'list') {
+    const list = action === 'list'
+    const url = new URL('https://www.youtube.com/results')
+    url.searchParams.set('search_query', query)
+    if (list) url.searchParams.set('sp', 'EgIQAw==')
+    await tab.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 })
+    const selector = list
+      ? 'ytd-playlist-renderer a[href*="watch?"], yt-lockup-view-model a[href*="watch?"][href*="list="]'
+      : 'ytd-video-renderer a#video-title[href^="/watch"]'
+    const link = await tab.waitForSelector(selector, {timeout: 12000})
+    const found = await link.evaluate(a => ({
+      href: a.href,
+      title: a.title || a.textContent.trim(),
+      author: a.closest('ytd-video-renderer')?.querySelector('#channel-name a')?.textContent.trim()
+    }))
+    current()
+    const target = new URL(found.href)
+    if (target.origin !== url.origin || target.pathname !== '/watch') throw Error('Destino inválido')
+    const open = async () => {
+      await tab.goto(target.href, {waitUntil:'domcontentloaded', timeout:20000})
+      current()
+      await hold(tab)
+    }
+    const art = cover(videoId(target.href))
+    return {info: list ? {title: 'la lista ' + query, art} : {title: found.title, author: found.author, art}, done: open()}
+  }
+  if (action === 'next' || action === 'previous') {
+    const before = videoId(tab.url())
+    if (action === 'next') {
+      // El botón puede estar oculto o sin destino mientras carga la página.
+      await tab.waitForFunction(() => {
+        const b = document.querySelector('.ytp-next-button')
+        return b?.href && b.getAttribute('aria-disabled') !== 'true'
+      }, {timeout: 5000})
+      await tab.evaluate(() => document.querySelector('.ytp-next-button').click())
+    }
+    else {
+      await tab.evaluate(() => history.back())
+      await tab.waitForFunction(id => new URL(location.href).searchParams.get('v') !== id, {timeout: 4000}, before).catch(() => {})
+      // Antes del primer video está la búsqueda: volvemos y empieza de nuevo.
+      if (new URL(tab.url()).pathname !== '/watch') await tab.goForward({waitUntil:'domcontentloaded'})
+    }
+    const wanted = action === 'next' ? null : videoId(tab.url())
+    await tab.waitForFunction((old, id) => {
+      const now = document.querySelector('#movie_player')?.getVideoData?.().video_id
+      return now && (id ? now === id : now !== old)
+    }, {timeout: 6000}, before, wanted)
+    current()
+    await hold(tab)
+    return {info: await nowPlaying(tab)}
+  }
+  const video = await tab.waitForSelector('video', {timeout: 6000})
+  current()
+  await video.evaluate((v, action, rewind) => {
+    if (action === 'pause') return v.pause()
+    if (action === 'loopOn' || action === 'loopOff') { v.loop = action === 'loopOn'; return }
+    if (action !== 'start') return
+    const ad = document.querySelector('#movie_player')?.classList.contains('ad-showing')
+    if (rewind && !ad && Number.isFinite(v.duration)) v.currentTime = 0
+    v.muted = false
+    return v.play()
+  }, action, query === 'rewind')
+  return {info: ['resume','restart'].includes(action) ? await nowPlaying(tab) : null}
+}
+
+function spoken({title, author}) {
+  const clean = title.replace(/[([][^)\]]*(oficial|official|video|lyric|letra|audio|hd|4k)[^)\]]*[)\]]/gi, '')
+    .replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || title
+  const short = clean.length > 70 ? clean.split(' | ')[0].trim() || clean : clean
+  const by = author && !clean.toLowerCase().includes(author.toLowerCase()) ? ', de ' + author : ''
+  return Alexa.escapeXmlCharacters(short + by)
+}
+
+function createApp({id, origin, run = command, device, wait = 6000} = {}) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.get('/health', (_, res) => res.json({configured: Boolean(id && origin)}))
+  if (!id || !origin) return {app}
+  if (new URL(origin).protocol !== 'https:') throw Error('Se requiere HTTPS')
+  let active, encoder, timer
+  function stop() {
+    active = null
+    clearTimeout(timer)
+    encoder?.kill()
+    run('pause').catch(() => {})
+  }
+  const handler = {
+    canHandle: () => true,
+    async handle({requestEnvelope: e, responseBuilder: b}) {
+      const r = e.request
+      if (device && e.context.System.device.deviceId !== device) return b.getResponse()
+      if (r.type === 'AudioPlayer.PlaybackFailed' && active?.token === r.token) stop()
+      if (r.type === 'LaunchRequest' || r.intent?.name === 'AMAZON.HelpIntent')
+        return b.speak('Puedes decir, por ejemplo, pon jazz tranquilo.').reprompt('¿Qué quieres escuchar?').getResponse()
+      const name = r.intent?.name || r.type
+      if (['AMAZON.StopIntent','AMAZON.CancelIntent','AMAZON.PauseIntent','PlaybackController.PauseCommandIssued'].includes(name)) {
+        stop()
+        return b.addAudioPlayerStopDirective().getResponse()
+      }
+      const voice = r.type === 'IntentRequest'
+      if (name === 'NowPlayingIntent') {
+        const info = active && (await run('info').catch(() => null))?.info
+        return b.speak(info ? 'Está sonando ' + spoken(info) + '.' : 'No hay nada sonando.').getResponse()
+      }
+      if (name === 'AMAZON.LoopOnIntent' || name === 'AMAZON.LoopOffIntent') {
+        const on = name === 'AMAZON.LoopOnIntent'
+        const ok = await run(on ? 'loopOn' : 'loopOff').then(() => true, () => false)
+        return b.speak(!ok ? 'No pude cambiar la repetición.' : on ? 'Repito este video.' : 'Dejo de repetir.').getResponse()
+      }
+      const action = {LikesIntent:'likes',PlayIntent:'search', ListIntent:'list','AMAZON.ResumeIntent':'resume',
+        'AMAZON.NextIntent':'next','AMAZON.PreviousIntent':'previous',
+        'AMAZON.StartOverIntent':'restart','AMAZON.RepeatIntent':'restart',
+        'PlaybackController.PlayCommandIssued':'resume','PlaybackController.PreviousCommandIssued':'previous',
+        'PlaybackController.NextCommandIssued':'next'}[name]
+      if (!action) return b.getResponse()
+      const query = r.intent?.slots?.query?.value?.trim()
+      if (['search','list'].includes(action) && !query) return b.speak('No entendí el título.').getResponse()
+      clearTimeout(timer)
+      encoder?.kill()
+      const item = active = {token: randomUUID(), key: randomUUID(), expires: Date.now()+120000, rewind: action !== 'resume'}
+      timer = setTimeout(stop, 120000).unref()
+      const failed = err => {
+        console.error('Fallo de reproducción', err.name)
+        if (active === item) stop()
+        return {failed: true}
+      }
+      const started = Promise.resolve(run(action, query))
+      item.ready = started.then(result => result?.done).then(() => true, err => { failed(err); return false })
+      // Alexa corta a los 8 segundos: si YouTube tarda más, arranca sin anunciar el título.
+      let late
+      const result = await Promise.race([
+        started.catch(err => ({failed: true, login: err.code === 'LOGIN'})),
+        new Promise(done => { late = setTimeout(done, wait) })
+      ])
+      clearTimeout(late)
+      if (result?.failed) return voice ? b.speak(result.login ? 'Falta iniciar sesión en YouTube en el servidor.' : 'No pude reproducir eso en YouTube.').getResponse() : b.getResponse()
+      const info = result?.info
+      if (info && ['search','list','likes'].includes(action)) b.speak('Reproduciendo ' + spoken(info) + '.')
+      const metadata = info ? {title: info.title, subtitle: info.author || 'YouTube',
+        ...(info.art && {art: {sources: [{url: info.art}]}})} : undefined
+      b.addAudioPlayerPlayDirective('REPLACE_ALL', origin+'/audio/'+item.key+'.mp3', item.token, 0, undefined, metadata)
+      return voice ? b.withShouldEndSession(true).getResponse() : b.getResponse()
+    }
+  }
+  const skill = Alexa.SkillBuilders.custom().withSkillId(id).addRequestHandlers(handler).create()
+  app.post('/alexa', (req, res, next) => {
+    const send = res.send.bind(res)
+    res.send = body => {
+      if (res.statusCode >= 400) {
+        const detail = String(body).replace(/https?:\/\/\S+|[a-zA-Z0-9_-]{20,}/g,'…').slice(0,160)
+        console.warn('ASK',res.statusCode,detail)
+        return send('Request rejected')
+      }
+      console.info('ASK',res.statusCode)
+      return send(body)
+    }
+    next()
+  }, new ExpressAdapter(skill,true,true).getRequestHandlers())
+  app.get('/audio/:key.mp3', (req,res) => {
+    if (!active || active.key !== req.params.key || active.expires < Date.now()) return res.sendStatus(404)
+    res.set({'Content-Type':'audio/mpeg','Cache-Control':'private, no-store','Accept-Ranges':'none'})
+    if (req.method === 'HEAD') return res.end()
+    clearTimeout(timer)
+    encoder?.kill()
+    const proc = encoder = spawn('ffmpeg',['-loglevel','error','-f','pulse','-i','pieza.monitor',
+      '-ac','2','-ar','48000','-b:a','128k','-f','mp3','pipe:1'], {stdio:['ignore','pipe','inherit']})
+    const item = active
+    timer = setTimeout(stop, 4*3600000)
+    if (!item.begun) {
+      item.begun = true
+      item.ready.then(ok => ok && active === item && run('start', item.rewind ? 'rewind' : undefined))
+        .catch(err => console.error('Fallo al iniciar', err.name))
+    }
+    res.flushHeaders()
+    proc.stdout.pipe(res)
+    proc.on('error', () => res.end())
+    res.on('close', () => {
+      proc.kill()
+      if (active === item && encoder === proc) {
+        clearTimeout(timer)
+        timer = setTimeout(stop, 12000)
+      }
+    })
+  })
+  return {app, skill}
+}
+if (require.main === module) {
+  createApp({id:process.env.SKILL_ID, origin:process.env.PUBLIC_URL, device:process.env.DEVICE_ID}).app.listen(8765)
+}
+module.exports = {createApp, command, page}

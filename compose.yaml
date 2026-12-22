@@ -1,0 +1,32 @@
+services:
+  player:
+    build:
+      context: .
+      dockerfile: browser/Dockerfile
+    init: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1800m
+    pids_limit: 450
+    env_file: private/config
+    ports:
+      - "127.0.0.1:8765:8765"
+      - "127.0.0.1:6081:6081"
+    volumes:
+      - ./browser/start.sh:/start.sh:ro
+      # Sin esto Chromium cierra la sesión de Google en cada arranque.
+      - ./browser/policy.json:/etc/chromium/policies/managed/alexa.json:ro
+      - ./index.js:/app/index.js:ro
+      - ./private/profile:/home/player/profile
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: tunnel --no-autoupdate run --token-file /run/tunnel-token
+    volumes:
+      - ./private/tunnel-token:/run/tunnel-token:ro
